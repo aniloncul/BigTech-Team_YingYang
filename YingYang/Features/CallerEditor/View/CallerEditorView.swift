@@ -124,15 +124,48 @@ struct CallerEditorView: View {
                             }
                         }
 
-                        // 5. Motivation / Direction + Gemini Suggestion
+                        // 5. Motivation / Direction + Gemini Suggestion (with Tavily Local News)
                         VStack(alignment: .leading, spacing: BackroomsMetrics.spaceSM) {
                             BackroomsMultilineEditor(
                                 label: "MOTIVATION / DIRECTION",
                                 placeholder: viewModel.isGeneratingMotivation
-                                    ? "Gemini is drafting a scenario for this caller..."
+                                    ? (
+                                        viewModel.isScanningLocalNews
+                                            ? "Scanning local news & drafting a scenario..."
+                                            : "Gemini is drafting a scenario for this caller..."
+                                    )
                                     : "Tell me your car just broke down two blocks away in the rain and I need to come pick you up right now.",
                                 text: $viewModel.draft.motivation
                             )
+
+                            if let headline = viewModel.groundedNewsHeadline, !headline.isEmpty {
+                                HStack(alignment: .top, spacing: BackroomsMetrics.spaceSM) {
+                                    Image(systemName: AppIcon.language.systemName)
+                                        .font(BackroomsFont.iconCompact)
+                                        .foregroundStyle(BackroomsColor.textExit)
+
+                                    VStack(alignment: .leading, spacing: BackroomsMetrics.spaceXS) {
+                                        Text("LOCAL NEWS MATCH · \((viewModel.groundedNewsCity ?? "LOCAL").uppercased())")
+                                            .font(BackroomsFont.microTag)
+                                            .tracking(BackroomsMetrics.trackingMicro)
+                                            .foregroundStyle(BackroomsColor.textExit)
+
+                                        Text(headline)
+                                            .font(BackroomsFont.body)
+                                            .foregroundStyle(BackroomsColor.textSecondary)
+                                            .lineLimit(2)
+                                    }
+
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, BackroomsMetrics.spaceMD)
+                                .padding(.vertical, BackroomsMetrics.spaceSM)
+                                .background(BackroomsColor.bgSurface)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: BackroomsMetrics.radiusXS)
+                                        .stroke(BackroomsColor.textExit.opacity(0.45), lineWidth: BackroomsMetrics.strokeThin)
+                                )
+                            }
 
                             Button {
                                 viewModel.generateNewMotivation()
@@ -142,7 +175,11 @@ struct CallerEditorView: View {
                                         .font(BackroomsFont.iconCompact)
                                     Text(
                                         viewModel.isGeneratingMotivation
-                                            ? "[ GENERATING... ]"
+                                            ? (
+                                                viewModel.isScanningLocalNews
+                                                    ? "[ SCANNING NEWS... ]"
+                                                    : "[ GENERATING... ]"
+                                            )
                                             : "[ GENERATE NEW MOTIVATION ]"
                                     )
                                 }

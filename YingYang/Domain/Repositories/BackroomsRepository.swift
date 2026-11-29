@@ -1,5 +1,27 @@
 import Foundation
 
+nonisolated struct MotivationSuggestionResult: Equatable, Sendable {
+    let motivation: String
+    let usedLocalNews: Bool
+    let newsHeadline: String?
+    let newsURL: String?
+    let city: String?
+
+    init(
+        motivation: String,
+        usedLocalNews: Bool = false,
+        newsHeadline: String? = nil,
+        newsURL: String? = nil,
+        city: String? = nil
+    ) {
+        self.motivation = motivation
+        self.usedLocalNews = usedLocalNews
+        self.newsHeadline = newsHeadline
+        self.newsURL = newsURL
+        self.city = city
+    }
+}
+
 nonisolated protocol BackroomsRepository: Sendable {
     func saveTargetPhone(countryCode: String, nationalNumber: String) async throws -> String
     func fetchCallers() async throws -> [BackroomsCaller]
@@ -17,8 +39,10 @@ nonisolated protocol BackroomsRepository: Sendable {
         age: CallerAge,
         voice: VoiceUrgency,
         callerName: String?,
-        previousMotivations: [String]
-    ) async throws -> String
+        previousMotivations: [String],
+        city: String?,
+        includeLocalNews: Bool
+    ) async throws -> MotivationSuggestionResult
     func fetchCallerLineNumber() async -> String?
     func scheduleExitCall(
         caller: BackroomsCaller,

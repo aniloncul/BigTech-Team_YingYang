@@ -16,8 +16,12 @@ _EMOJI_RE = re.compile(
     flags=re.UNICODE,
 )
 _SENTENCE_END_RE = re.compile(r"([.!?]+(?:\s+|$))")
-_SOFT_PUNCT_RE = re.compile(r"([,;:]+(?:\s+|$))")
+_SOFT_PUNCT_RE = re.compile(r"([,;:]+(?:\s+|$)|\s*[—–](?:\s+|$))")
 _WHITESPACE_RE = re.compile(r"\s+")
+
+
+def _count_spoken_words(text: str) -> int:
+    return sum(1 for tok in text.split() if any(ch.isalnum() for ch in tok))
 
 
 def sanitize_for_speech(text: str) -> str:
@@ -86,12 +90,11 @@ class AdaptiveSentenceChunker:
                 self._buffer = self._buffer[end_idx:]
                 return candidate
 
-        # 2. Soft punctuation (, ; :) once at least 3 words are accumulated.
-        soft_match = _SOFT_PUNCT_RE.search(self._buffer)
-        if soft_match:
+        # 2. Soft punctuation (, ; : — –) once at least 3 spoken words are accumulated.
+        for soft_match in _SOFT_PUNCT_RE.finditer(self._buffer):
             end_idx = soft_match.end()
             candidate = self._buffer[:end_idx]
-            if len(candidate.split()) >= 3:
+            if _count_spoken_words(candidate) >= 3:
                 self._buffer = self._buffer[end_idx:]
                 return candidate
 
@@ -118,13 +121,12 @@ class AdaptiveSentenceChunker:
                 self._buffer = self._buffer[end_idx:]
                 return candidate
 
-        # Also split on clause punctuation when buffer grows long (>= 10 words) to cap tail latency.
-        if len(self._buffer.split()) >= 10:
-            soft_match = _SOFT_PUNCT_RE.search(self._buffer)
-            if soft_match:
+        # Also split on clause punctuation when buffer grows long (>= 10 spoken words) to cap tail latency.
+        if _count_spoken_words(self._buffer) >= 10:
+            for soft_match in _SOFT_PUNCT_RE.finditer(self._buffer):
                 end_idx = soft_match.end()
                 candidate = self._buffer[:end_idx]
-                if len(candidate.split()) >= 5:
+                if _count_spoken_words(candidate) >= 5:
                     self._buffer = self._buffer[end_idx:]
                     return candidate
 

@@ -118,11 +118,13 @@ class FakeTTSStream(TTSStreamSession):
         voice_id: str,
         sample_rate: int = 16000,
         json_config: dict[str, Any] | None = None,
+        model_name: str | None = None,
     ) -> None:
         self.language = language
         self.voice_id = voice_id
         self.sample_rate = sample_rate
         self.json_config: dict[str, Any] = dict(json_config) if json_config else {}
+        self.model_name = model_name
         self.sent_texts: list[str] = []
         self.flushed_count: int = 0
         self._chunks: asyncio.Queue[TTSAudioChunk | None] = asyncio.Queue()
@@ -213,12 +215,14 @@ class FakeSpeechProvider(SpeechProvider):
         voice_id: str,
         sample_rate: int = 16000,
         json_config: dict[str, Any] | None = None,
+        model_name: str | None = None,
     ) -> FakeTTSStream:
         stream = FakeTTSStream(
             language=language,
             voice_id=voice_id,
             sample_rate=sample_rate,
             json_config=json_config,
+            model_name=model_name,
         )
         self.tts_streams.append(stream)
         return stream
@@ -230,6 +234,7 @@ class FakeSpeechProvider(SpeechProvider):
         voice_id: str,
         sample_rate: int = 16000,
         json_config: dict[str, Any] | None = None,
+        model_name: str | None = None,
     ) -> bytes:
         self.synthesize_calls.append(
             {
@@ -238,6 +243,7 @@ class FakeSpeechProvider(SpeechProvider):
                 "voice_id": voice_id,
                 "sample_rate": sample_rate,
                 "json_config": dict(json_config) if json_config else {},
+                "model_name": model_name,
             }
         )
         words = max(1, len(text.split()))
@@ -358,8 +364,50 @@ class FakeLLMStreamProvider(LLMStreamProvider):
         user_prompt: str,
         model: str,
     ) -> str:
+        import json
+        import re
+
         _ = (system_prompt, model)
         lower_usr = user_prompt.lower()
+        has_news_block = "local_news_candidates" in lower_usr
+        avoid_section = ""
+        if "rejected these motivations" in lower_usr:
+            avoid_section = lower_usr.split("rejected these motivations", 1)[1]
+
+        if has_news_block:
+            # Parse `[idx]... title — snippet` items and pick an emotion-compatible unused headline.
+            emotion_keywords: dict[str, tuple[str, ...]] = {
+                "panicked": ("fire", "brand", "storm", "unwetter", "flood", "evacuation", "outage", "stromausfall", "gas", "sperrung", "störung"),
+                "rushed": ("transit", "s-bahn", "u-bahn", "rail", "strike", "streik", "traffic", "verkehr", "sperrung", "störung", "delay", "airport"),
+                "frantic": ("shutdown", "strike", "streik", "storm", "unwetter", "outage", "sperrung", "störung", "chaos", "evacuation"),
+                "urgent": ("strike", "streik", "outage", "closure", "sperrung", "störung", "airport", "transit", "rail", "verkehr"),
+                "worried": ("storm", "unwetter", "fire", "brand", "cordon", "sperrung", "störung", "outage", "ice", "glätte", "polizei"),
+            }
+            emotion = "urgent"
+            for key in emotion_keywords:
+                if f"voice emotion ({key})" in lower_usr:
+                    emotion = key
+                    break
+
+            news_lines = re.findall(r"^\[(\d+)\](?:\s+\[[^\]]+\])?\s+(.+?)\s+—\s+(.+)$", user_prompt, re.MULTILINE)
+            for idx_str, title, snippet in news_lines:
+                combined = f"{title} {snippet}".lower()
+                if any(kw in combined for kw in emotion_keywords[emotion]):
+                    clean_title = title.strip().rstrip(".!?")
+                    if emotion in ("panicked", "frantic"):
+                        mot = f"Everything is backed up because of {clean_title} — step outside right now, I need your help!"
+                    elif emotion == "rushed":
+                        mot = f"Caught in the mess from {clean_title} and running out of time — come outside for two minutes!"
+                    elif emotion == "worried":
+                        mot = f"Just saw the news about {clean_title} and I'm really worried — can you step outside so we talk?"
+                    else:
+                        mot = f"Our schedule just got hit by {clean_title} — step outside for a quick call right now."
+                    if mot.lower() not in avoid_section and clean_title.lower() not in avoid_section:
+                        return json.dumps(
+                            {"use_news": True, "news_index": int(idx_str), "motivation": mot},
+                            ensure_ascii=False,
+                        )
+
         candidates = [
             "Locked myself out in the rain with groceries — need the spare key outside right now",
             "Client presentation just broke ten minutes before the call — step out so we can fix it",
@@ -385,10 +433,17 @@ class FakeLLMStreamProvider(LLMStreamProvider):
                 "Smoke alarm won't stop blaring from burnt dinner and the landlord is walking up — help",
             ]
 
+        picked = candidates[0]
         for item in candidates:
             if item.lower() not in lower_usr:
-                return item
-        return candidates[0]
+                picked = item
+                break
+        if has_news_block:
+            return json.dumps(
+                {"use_news": False, "news_index": None, "motivation": picked},
+                ensure_ascii=False,
+            )
+        return picked
 
 
 class FakeTelephonyProvider(TelephonyProvider):
@@ -450,20 +505,32 @@ class FakeSearchGroundingProvider(SearchGroundingProvider):
         query: str,
         max_results: int = 3,
         search_depth: str = "basic",
+        *,
+        topic: str | None = None,
+        time_range: str | None = None,
+        country: str | None = None,
+        include_domains: list[str] | None = None,
+        exclude_domains: list[str] | None = None,
+        include_published_date: bool = False,
+        filter_by_published_date: bool = False,
     ) -> list[SearchResult]:
+        _ = (search_depth, topic, time_range, country, include_domains, exclude_domains, filter_by_published_date)
         city = query.split()[0] if query.strip() else "Berlin"
+        pub_date = "Sat, 28 Nov 2026 18:00:00 GMT" if include_published_date else ""
         results = [
             SearchResult(
-                title=f"{city} Live Transit Update",
+                title=f"{city} S-Bahn & Transit Disruption",
                 url=f"https://example.de/transit/{city.lower()}",
                 content=f"Signalstörung im Zentrum von {city}, Ersatzverkehr auf der Hauptlinie.",
                 score=0.92,
+                published_date=pub_date,
             ),
             SearchResult(
-                title=f"{city} Stadtinfo",
+                title=f"{city} Road Closure Near Hauptbahnhof",
                 url=f"https://example.de/city/{city.lower()}",
                 content=f"Kurzfristige Sperrung nahe Hauptbahnhof {city} gemeldet.",
                 score=0.81,
+                published_date=pub_date,
             ),
         ]
         return results[:max_results]

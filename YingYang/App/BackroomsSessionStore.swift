@@ -276,8 +276,10 @@ final class BackroomsSessionStore {
         age: CallerAge,
         voice: VoiceUrgency,
         callerName: String? = nil,
-        previousMotivations: [String] = []
-    ) async -> String {
+        previousMotivations: [String] = [],
+        city: String? = nil,
+        includeLocalNews: Bool = true
+    ) async -> MotivationSuggestionResult {
         haptics.impactLight()
         do {
             let suggested = try await repository.suggestMotivation(
@@ -285,18 +287,21 @@ final class BackroomsSessionStore {
                 age: age,
                 voice: voice,
                 callerName: callerName,
-                previousMotivations: previousMotivations
+                previousMotivations: previousMotivations,
+                city: city,
+                includeLocalNews: includeLocalNews
             )
             lastErrorMessage = nil
             return suggested
         } catch {
             logger?.error("Live motivation suggestion failed, using local fallback: \(error.localizedDescription)")
-            return BackroomsFallbackMotivations.suggest(
+            let fallback = BackroomsFallbackMotivations.suggest(
                 gender: gender,
                 age: age,
                 voice: voice,
                 previousMotivations: previousMotivations
             )
+            return MotivationSuggestionResult(motivation: fallback, city: city)
         }
     }
 

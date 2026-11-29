@@ -50,6 +50,7 @@ def build_container(settings: Settings) -> AppContainer:
             asr_url=settings.gradium_eu_asr_url,
             tts_url=settings.gradium_eu_tts_url,
             commit_threshold=settings.commit_vad_threshold,
+            tts_model=settings.gradium_tts_model,
         )
         if settings.has_live_gradium
         else FakeSpeechProvider()

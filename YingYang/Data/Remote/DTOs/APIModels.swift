@@ -506,6 +506,8 @@ nonisolated struct MotivationSuggestRequestDTO: Codable, Sendable {
     let callerName: String?
     let language: String
     let previousMotivations: [String]
+    let city: String?
+    let includeLocalNews: Bool
 
     init(
         gender: String,
@@ -513,7 +515,9 @@ nonisolated struct MotivationSuggestRequestDTO: Codable, Sendable {
         voice: String,
         callerName: String? = nil,
         language: String = "en",
-        previousMotivations: [String] = []
+        previousMotivations: [String] = [],
+        city: String? = nil,
+        includeLocalNews: Bool = true
     ) {
         self.gender = gender
         self.age = age
@@ -521,6 +525,8 @@ nonisolated struct MotivationSuggestRequestDTO: Codable, Sendable {
         self.callerName = callerName
         self.language = language
         self.previousMotivations = previousMotivations
+        self.city = city
+        self.includeLocalNews = includeLocalNews
     }
 
     enum CodingKeys: String, CodingKey {
@@ -530,12 +536,27 @@ nonisolated struct MotivationSuggestRequestDTO: Codable, Sendable {
         case callerName = "caller_name"
         case language
         case previousMotivations = "previous_motivations"
+        case city
+        case includeLocalNews = "include_local_news"
     }
 }
 
 nonisolated struct MotivationSuggestResponseDTO: Codable, Sendable {
     let motivation: String
     let source: String?
+    let usedLocalNews: Bool?
+    let newsHeadline: String?
+    let newsUrl: String?
+    let city: String?
+
+    enum CodingKeys: String, CodingKey {
+        case motivation
+        case source
+        case usedLocalNews = "used_local_news"
+        case newsHeadline = "news_headline"
+        case newsUrl = "news_url"
+        case city
+    }
 }
 
 nonisolated struct BackroomsCallCreateRequestDTO: Codable, Sendable {

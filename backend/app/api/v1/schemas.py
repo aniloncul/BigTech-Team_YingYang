@@ -168,11 +168,17 @@ class MotivationSuggestRequest(BaseModel):
     caller_name: str | None = Field(default=None, max_length=120)
     language: VoiceLanguage = Field(default=VoiceLanguage.EN)
     previous_motivations: list[str] = Field(default_factory=list, max_length=10)
+    city: str | None = Field(default="Berlin", max_length=120)
+    include_local_news: bool = Field(default=True)
 
 
 class MotivationSuggestResponse(BaseModel):
     motivation: str
     source: str = "gemini"
+    used_local_news: bool = False
+    news_headline: str | None = None
+    news_url: str | None = None
+    city: str | None = None
 
 
 class BackroomsCallCreateRequest(BaseModel):

@@ -15,12 +15,18 @@ from app.domain.ports import (
     TelemetrySink,
 )
 from app.persistence.database import resolve_voice_id
+from app.voice.audio_dynamics import process_utterance_pcm
 from app.voice.prompts import (
     build_opening_greeting,
     build_opening_greeting_prompt,
     extract_clean_motivation,
 )
-from app.voice.voice_profile import resolve_persona_tts_config, sanitize_spoken_script
+from app.voice.voice_profile import (
+    apply_gradium_prosody,
+    resolve_persona_tts_config,
+    resolve_persona_tts_model,
+    sanitize_spoken_script,
+)
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -122,12 +128,27 @@ class EscapeContextAgent:
         tts_json_config = resolve_persona_tts_config(
             persona, language, sample_rate=self.sample_rate
         )
+        tts_model_name = resolve_persona_tts_model(persona)
+        voice_emotion = persona.voice_style or persona.default_tone or "URGENT"
+        tts_greeting = apply_gradium_prosody(
+            greeting_text,
+            voice=voice_emotion,
+            age=persona.age,
+            language=language,
+        )
         pcm_bytes = await self.speech_provider.synthesize_once(
-            text=greeting_text,
+            text=tts_greeting,
             language=language,
             voice_id=voice_id,
             sample_rate=self.sample_rate,
             json_config=tts_json_config,
+            model_name=tts_model_name,
+        )
+        pcm_bytes = process_utterance_pcm(
+            pcm_bytes,
+            sample_rate=self.sample_rate,
+            voice=voice_emotion,
+            age=persona.age,
         )
         tts_presynth_ms = round((time.monotonic_ns() - tts_start_ns) / 1_000_000.0, 3)
 

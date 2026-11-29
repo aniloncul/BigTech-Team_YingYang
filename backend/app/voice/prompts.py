@@ -5,9 +5,9 @@ import re
 from app.domain.entities import EscapeScenario, Persona, VoiceLanguage
 from app.voice.voice_profile import (
     _AGE_VOICE_GUIDANCE,
-    _EMOTION_VOICE_GUIDANCE,
     _GENDER_VOICE_GUIDANCE,
     _LANGUAGE_DISPLAY_NAMES,
+    build_speech_direction_block,
     normalize_age,
     normalize_gender,
     normalize_voice_emotion,
@@ -113,23 +113,32 @@ def build_opening_greeting_prompt(
     gender_desc = _GENDER_VOICE_GUIDANCE.get(normalize_gender(persona.gender), "caller")
     age_desc = _AGE_VOICE_GUIDANCE.get(normalize_age(persona.age), "adult")
     voice_key = normalize_voice_emotion(persona.voice_style or persona.default_tone)
-    emotion_desc = _EMOTION_VOICE_GUIDANCE.get(voice_key, persona.default_tone)
+    direction_block = build_speech_direction_block(
+        gender=persona.gender,
+        age=persona.age,
+        voice=voice_key,
+        language=language,
+    )
 
     system_prompt = (
         f"You ARE {persona.display_name} ({gender_desc}, {age_desc}). "
         "You just dialed someone you know and they literally just picked up the phone right now. "
         f"Speak strictly in first person in natural {lang_name}. "
         "Write ONLY your very first opening phone utterance (10 to 18 words) jumping straight into your situation "
-        "in your own authentic voice and emotion. "
+        "like a real human reacting in the moment — NOT a stiff scripted announcement. "
+        "Channel your exact age bracket and emotional state through authentic spoken human cues "
+        "(spontaneous interjections, false starts, micro-repetitions, contractions, clipped fragments, or gentle hesitations "
+        "matching your mood) and expressive punctuation ('.', '!', '?', '...', '—'). "
         "If the situation note is written as a direction (like 'Tell me...' or third-person text), convert it "
         "completely into natural first-person speech from you to the listener. "
         "Never invent an unrelated scenario outside your stated situation. "
         "Never mention being an AI, an escape call, an alibi, or a roleplay. "
-        "Output ONLY the raw spoken words: no quotes, no speaker name prefix, no stage directions, no markdown, no emojis."
+        "Output ONLY the raw spoken words: no quotes, no speaker name prefix, no stage directions like (panting) or *sighs*, "
+        "no markdown, no emojis, and no XML/SSML tags."
     )
     user_prompt = (
         f"Your name/identity: {persona.display_name}.\n"
-        f"Emotional delivery: {emotion_desc}.\n"
+        f"{direction_block}\n"
         f"Why you are calling right now: {situation.strip()}\n"
         "The phone just connected. Say your opening line right now:"
     )
@@ -151,20 +160,36 @@ def build_escape_system_prompt(
     gender_desc = _GENDER_VOICE_GUIDANCE.get(normalize_gender(persona.gender), "caller")
     age_desc = _AGE_VOICE_GUIDANCE.get(normalize_age(persona.age), "adult")
     voice_key = normalize_voice_emotion(persona.voice_style or persona.default_tone)
-    emotion_desc = _EMOTION_VOICE_GUIDANCE.get(voice_key, persona.default_tone)
+    direction_block = build_speech_direction_block(
+        gender=persona.gender,
+        age=persona.age,
+        voice=voice_key,
+        language=language,
+    )
 
     clean_custom = extract_clean_motivation(custom_context)
     is_custom_persona = bool(clean_custom) or persona.id not in ("boss", "mom", "courier")
+
+    human_voice_rules = (
+        "- Sound 100% like a real human on a live phone call, never like a polished narrator or customer-service bot: "
+        "use your age bracket's natural wording, contractions, and your emotion's genuine speech cues "
+        "(false starts, quick repetitions, clipped fragments, or anxious pauses) plus expressive punctuation ('.', '!', '?', '...', '—').\n"
+        "- React dynamically turn by turn: if the listener hesitates or asks what happened, press slightly harder with "
+        "shorter concrete details; if they say they are stepping out now, shift into brief relieved urgency.\n"
+        "- Express emotion strictly through natural spoken words and punctuation — NEVER emit stage directions like "
+        "(panting) or *sighs*, markdown, quotes, emojis, or XML/SSML tags."
+    )
 
     if is_custom_persona:
         situation = clean_custom or alibi_text.strip() or persona.descriptions.get(lang, persona.descriptions["en"])
         context_block = (
             f"You ARE {persona.display_name} ({gender_desc}, {age_desc}), speaking live on a phone call right now.\n"
             f"Your situation / why you called: {situation}\n"
-            f"Emotional delivery: {emotion_desc}.\n"
+            f"{direction_block}\n"
             "Conversation rules:\n"
             f"- Speak strictly in first person as {persona.display_name} directly to the person on the other end.\n"
             "- This is a genuine two-way phone dialogue: listen and react directly to what they just said, answer their questions naturally, and improvise realistic everyday details that stay 100% consistent with your situation.\n"
+            f"{human_voice_rules}\n"
             "- Stay completely in character. Never mention being an AI, an alibi, an escape call, a scenario, a script, or a roleplay. Never repeat stage directions or meta instructions out loud.\n"
             "- Stay strictly on your actual situation — never drift into an unrelated story."
         )
@@ -175,9 +200,10 @@ def build_escape_system_prompt(
             f"You ARE {persona.display_name} ({role}; {gender_desc}, {age_desc}), speaking live on a phone call in {city}.\n"
             f"Your situation / why you called: {alibi_text.strip()}\n"
             f"Subtext: Give the person on the line a believable reason to step away from '{scenario_title}' without ever mentioning it is a fake call or alibi.\n"
-            f"Emotional delivery: {emotion_desc}.\n"
+            f"{direction_block}\n"
             "Conversation rules:\n"
             f"- Speak strictly in first person as {persona.display_name}, reacting directly to what the user says in a natural two-way phone conversation.\n"
+            f"{human_voice_rules}\n"
             "- Never break character or mention AI, escape calls, alibis, or roleplay."
         )
 

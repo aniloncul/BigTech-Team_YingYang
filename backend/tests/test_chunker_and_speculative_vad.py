@@ -46,6 +46,19 @@ def test_chunker_emits_first_chunk_on_early_punctuation() -> None:
     assert chunks == ["Wait, are you free?", "Let's leave now."]
 
 
+def test_chunker_splits_panicked_em_dash_clause_boundaries() -> None:
+    chunker = AdaptiveSentenceChunker(min_first_words=5, max_first_words=7)
+    # Two words before em-dash should wait (does not split prematurely on 'Oh god — ').
+    assert chunker.feed("Oh god — ") == []
+    chunker.reset()
+
+    # Three+ spoken words before em-dash splits cleanly during streaming even after an earlier comma ('Wait,').
+    first = chunker.feed("Wait, oh my god — ")
+    assert first == ["Wait, oh my god —"]
+    second = chunker.feed("get outside right now!")
+    assert second == ["get outside right now!"]
+
+
 async def test_speculative_vad_commit_saves_latency() -> None:
     committed: list[LLMStreamChunk] = []
 

@@ -236,6 +236,7 @@ class GradiumTTSStream(TTSStreamSession):
         voice_id: str,
         sample_rate: int = 16000,
         json_config: dict[str, Any] | None = None,
+        model_name: str = "default",
     ) -> None:
         self._ws_url = ws_url
         self._api_key = api_key
@@ -243,10 +244,12 @@ class GradiumTTSStream(TTSStreamSession):
         self._voice_id = voice_id
         self._sample_rate = sample_rate
         self._json_config = dict(json_config) if json_config else None
+        self._model_name = (model_name or "default").strip() or "default"
         self._ws: Any = None
         self._audio_queue: asyncio.Queue[TTSAudioChunk | None] = asyncio.Queue()
         self._reader_task: asyncio.Task[None] | None = None
         self._closed = False
+        self.error_message: str | None = None
 
     async def connect(self) -> None:
         self._ws = await websockets.connect(
@@ -263,7 +266,7 @@ class GradiumTTSStream(TTSStreamSession):
         )
         setup_payload: dict[str, Any] = {
             "type": "setup",
-            "model_name": "default",
+            "model_name": self._model_name,
             "voice_id": self._voice_id,
             "output_format": output_fmt,
         }
@@ -352,8 +355,23 @@ class GradiumTTSStream(TTSStreamSession):
                                 word_timestamps=[wt],
                             )
                         )
+                elif msg_type == "log":
+                    level = str(msg.get("level", "info")).lower()
+                    log_fn = logger.warning if level in ("warning", "warn", "error") else logger.debug
+                    log_fn(
+                        "Gradium TTS server log (model=%s, voice=%s): %s",
+                        self._model_name,
+                        self._voice_id,
+                        msg.get("message", msg),
+                    )
                 elif msg_type == "error":
-                    logger.error("Gradium TTS error event (voice=%s): %s", self._voice_id, msg)
+                    self.error_message = str(msg.get("message") or msg.get("code") or msg)
+                    logger.error(
+                        "Gradium TTS error event (model=%s, voice=%s): %s",
+                        self._model_name,
+                        self._voice_id,
+                        msg,
+                    )
                     break
                 elif msg_type == "end_of_stream":
                     await self._audio_queue.put(
@@ -363,7 +381,13 @@ class GradiumTTSStream(TTSStreamSession):
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logger.error("Gradium TTS read loop error (voice=%s): %s", self._voice_id, exc)
+            self.error_message = str(exc)
+            logger.error(
+                "Gradium TTS read loop error (model=%s, voice=%s): %s",
+                self._model_name,
+                self._voice_id,
+                exc,
+            )
         finally:
             await self._audio_queue.put(None)
 
@@ -377,11 +401,13 @@ class GradiumSpeechProvider(SpeechProvider):
         asr_url: str = "wss://eu.api.gradium.ai/api/speech/asr",
         tts_url: str = "wss://eu.api.gradium.ai/api/speech/tts",
         commit_threshold: float = 0.80,
+        tts_model: str = "gradium-tts-beta-202611",
     ) -> None:
         self.api_key = api_key
         self.asr_url = asr_url
         self.tts_url = tts_url
         self.commit_threshold = commit_threshold
+        self.tts_model = (tts_model or "default").strip() or "default"
 
     async def open_stt_stream(
         self, language: VoiceLanguage, sample_rate: int = 16000
@@ -396,13 +422,14 @@ class GradiumSpeechProvider(SpeechProvider):
         await stream.connect()
         return stream
 
-    async def open_tts_stream(
+    async def _open_tts_stream_with_model(
         self,
         language: VoiceLanguage,
         voice_id: str,
-        sample_rate: int = 16000,
-        json_config: dict[str, Any] | None = None,
-    ) -> TTSStreamSession:
+        sample_rate: int,
+        json_config: dict[str, Any] | None,
+        model_name: str,
+    ) -> GradiumTTSStream:
         stream = GradiumTTSStream(
             ws_url=self.tts_url,
             api_key=self.api_key,
@@ -410,23 +437,44 @@ class GradiumSpeechProvider(SpeechProvider):
             voice_id=voice_id,
             sample_rate=sample_rate,
             json_config=json_config,
+            model_name=model_name,
         )
         await stream.connect()
         return stream
 
-    async def synthesize_once(
+    async def open_tts_stream(
         self,
-        text: str,
         language: VoiceLanguage,
         voice_id: str,
         sample_rate: int = 16000,
         json_config: dict[str, Any] | None = None,
-    ) -> bytes:
-        stream = await self.open_tts_stream(
-            language,
-            voice_id,
+        model_name: str | None = None,
+    ) -> TTSStreamSession:
+        resolved_model = (model_name or self.tts_model or "default").strip() or "default"
+        return await self._open_tts_stream_with_model(
+            language=language,
+            voice_id=voice_id,
             sample_rate=sample_rate,
             json_config=json_config,
+            model_name=resolved_model,
+        )
+
+    async def _synthesize_once_with_model(
+        self,
+        *,
+        text: str,
+        language: VoiceLanguage,
+        voice_id: str,
+        sample_rate: int,
+        json_config: dict[str, Any] | None,
+        model_name: str,
+    ) -> tuple[bytes, str | None]:
+        stream = await self._open_tts_stream_with_model(
+            language=language,
+            voice_id=voice_id,
+            sample_rate=sample_rate,
+            json_config=json_config,
+            model_name=model_name,
         )
         buf = bytearray()
         try:
@@ -435,14 +483,50 @@ class GradiumSpeechProvider(SpeechProvider):
             async for chunk in stream.audio_chunks():
                 if chunk.pcm_bytes:
                     buf.extend(chunk.pcm_bytes)
-            logger.info(
-                "Gradium TTS synthesize_once voice=%s sr=%d json_config=%s chars=%d pcm_bytes=%d",
-                voice_id,
-                sample_rate,
-                json_config or {},
-                len(text),
-                len(buf),
-            )
-            return bytes(buf)
+            return bytes(buf), stream.error_message
         finally:
             await stream.close()
+
+    async def synthesize_once(
+        self,
+        text: str,
+        language: VoiceLanguage,
+        voice_id: str,
+        sample_rate: int = 16000,
+        json_config: dict[str, Any] | None = None,
+        model_name: str | None = None,
+    ) -> bytes:
+        used_model = (model_name or self.tts_model or "default").strip() or "default"
+        pcm, error_msg = await self._synthesize_once_with_model(
+            text=text,
+            language=language,
+            voice_id=voice_id,
+            sample_rate=sample_rate,
+            json_config=json_config,
+            model_name=used_model,
+        )
+        if used_model != "default" and (error_msg or not pcm):
+            logger.warning(
+                "Gradium TTS model=%s failed or returned empty PCM (err=%s); retrying with model=default",
+                used_model,
+                error_msg,
+            )
+            used_model = "default"
+            pcm, _ = await self._synthesize_once_with_model(
+                text=text,
+                language=language,
+                voice_id=voice_id,
+                sample_rate=sample_rate,
+                json_config=json_config,
+                model_name=used_model,
+            )
+        logger.info(
+            "Gradium TTS synthesize_once model=%s voice=%s sr=%d json_config=%s chars=%d pcm_bytes=%d",
+            used_model,
+            voice_id,
+            sample_rate,
+            json_config or {},
+            len(text),
+            len(pcm),
+        )
+        return pcm

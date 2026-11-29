@@ -214,11 +214,11 @@ PERSONAS_CATALOG: tuple[Persona, ...] = (
             "es": "Jefe de equipo tranquilo pero urgente llamando por un incidente crítico.",
         },
         voice_ids={
-            "en": "KWJiFWu2O9nMPYcR",  # John — Deep authoritative Adult Masculine
-            "de": "5UkFVe2B8OqLo-5R",  # Lukas — Low-pitched seasoned Adult Masculine
-            "fr": "D-IpHY1UI0iX9xQD",  # Mathieu — Assertive executive Adult Masculine
-            "pt": "wT1bHy1Vq_0Bn73I",  # Matheus — Resonant authoritative Adult Masculine
-            "es": "R3L8t75ZEoZCPUA9",  # Daniel — Confident low-pitched Adult Masculine
+            "en": "3jUdJyOi9pgbxBTK",  # Arthur — Deep serious authoritative Middle-age Male (en-us)
+            "de": "fTETn2OlOrVeONYO",  # Torben — Deep resonant firm Middle-age Male (de-de telephony)
+            "fr": "D-IpHY1UI0iX9xQD",  # Mathieu — Assertive executive Middle-age Male (fr-fr)
+            "pt": "qDeAnE4L4bk0BRz1",  # Marcelo — Low grounded firm Middle-age Male (pt-br telephony)
+            "es": "R3L8t75ZEoZCPUA9",  # Daniel — Confident low-pitched Middle-age Male (es-es)
         },
         default_tone="professional_urgent",
         gender="MALE",
@@ -244,11 +244,11 @@ PERSONAS_CATALOG: tuple[Persona, ...] = (
             "es": "Mamá cercana y algo preocupada llamando por un imprevisto en casa.",
         },
         voice_ids={
-            "en": "QZMzHBlnJRjll_71",  # Ashley — Warm low-pitched supportive mom/aunt
-            "de": "ApPgTz3nMHOsWxhK",  # Sarah — Warm low-pitched German confidant
-            "fr": "GmGF_3ETsY2Zq7_w",  # Marine — Warm nurturing French Feminine
-            "pt": "h6qFHXR3-bqPg_PE",  # Letícia — Warm empathetic Brazilian Feminine
-            "es": "s4CzgVHP5cEkB9LD",  # Sofia — Soft low-pitched Spanish Feminine
+            "en": "3SSLMXI3XGYTAilZ",  # Marguerite — Warm resonant Older Adult Female (en-us)
+            "de": "McoCW1N82oJr7PrZ",  # Kerstin — Velvety warm Older Adult Female (de-de)
+            "fr": "oG9P9sNiiGi4LVMh",  # Sylvie — Reassuring velvety Older Adult Female (fr-fr)
+            "pt": "dpjLZoqEE3cCR1PM",  # Tatiana — Resonant empathic Older Adult Female (pt-br)
+            "es": "aTmWeARb5GKwOfno",  # Rosalba — Warm chest-resonant Older Adult Female (es-mx)
         },
         default_tone="warm_concerned",
         gender="FEMALE",
@@ -274,11 +274,11 @@ PERSONAS_CATALOG: tuple[Persona, ...] = (
             "es": "Repartidor en la puerta que necesita tu firma urgentemente.",
         },
         voice_ids={
-            "en": "XJc-Y9tkSd1UA7s4",  # Logan — Energetic Young Adult Masculine
-            "de": "WxHB2b5HxA0Kuq5u",  # Christian — Energetic German Masculine
-            "fr": "AroCL6f1qizjiZ_a",  # Pierre — Energetic Young Adult French Masculine
-            "pt": "4ubKCfFxLeBg-cbl",  # Gabriel — Energetic Brazilian Masculine
-            "es": "-8ZoUJpVU98rxpv9",  # Sergio — Energetic Young Adult Spanish Masculine
+            "en": "dME3IWyZBvmh1n1q",  # Toby — Sparky fast efficient Middle-age Male (en-gb)
+            "de": "SKaMrKh4pNVD5dLg",  # Arne — Quick direct Middle-age Male (de-de telephony)
+            "fr": "zUZZyO5dnCURpUJZ",  # Sacha — Energetic punchy Middle-age Male (fr-fr)
+            "pt": "Qit9Oc9fEO9yXsVw",  # Caio — Sparky fast efficient Middle-age Male (pt-br)
+            "es": "q1otJ4kEVVMIgFqH",  # Joel — Quick crisp Middle-age Male (es-mx telephony)
         },
         default_tone="brisk_practical",
         gender="MALE",

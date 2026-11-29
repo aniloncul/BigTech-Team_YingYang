@@ -160,8 +160,8 @@ class GeminiStreamProvider(LLMStreamProvider):
             system_instruction=system_prompt,
             store=False,
             generation_config={
-                "temperature": 1.05,
-                "max_output_tokens": 96,
+                "temperature": 0.95,
+                "max_output_tokens": 220,
             },
         )
         return (getattr(interaction, "output_text", None) or "").strip()

@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.escape_context_agent import EscapeContextAgent
 from app.agents.latency_diagnostician_agent import LatencyDiagnosticianAgent
+from app.agents.motivation_news_agent import MotivationNewsAgent
 from app.api.v1.deps import get_container, get_current_user, get_db_session
 from app.api.v1.schemas import (
     AuthTokenResponse,
@@ -88,14 +89,13 @@ from app.persistence.database import (
 )
 from app.providers.factory import AppContainer
 from app.providers.vonage.client import VonageAPIError
+from app.voice.audio_dynamics import process_utterance_pcm, resolve_audio_dynamics
 from app.voice.gateway import handle_voice_websocket
 from app.voice.voice_profile import (
-    build_motivation_suggestion_prompt,
+    apply_gradium_prosody,
     build_preview_script_prompt,
-    fallback_motivation_suggestion,
     fallback_preview_script,
     resolve_gradium_voice_settings,
-    sanitize_motivation_text,
     sanitize_spoken_script,
 )
 
@@ -597,42 +597,45 @@ async def suggest_caller_motivation(
     body: MotivationSuggestRequest,
     current_user: UserModel = Depends(get_current_user),
     container: AppContainer = Depends(get_container),
+    db: AsyncSession = Depends(get_db_session),
 ) -> MotivationSuggestResponse:
-    """Ask Gemini to suggest a believable escape motivation tailored to gender, age, and voice."""
-    _ = current_user
-    system_prompt, user_prompt = build_motivation_suggestion_prompt(
+    """Scan local major news via Tavily and ask Gemini for an emotion-compatible motivation."""
+    consent = await ensure_user_consents(db, current_user.id)
+    cache_ttl = (
+        container.settings.motivation_news_cache_ttl_seconds
+        if container.settings.has_live_tavily
+        else 0.0
+    )
+    agent = MotivationNewsAgent(
+        search_provider=container.search_provider,
+        llm_provider=container.llm_provider,
+        telemetry=container.telemetry,
+        gemini_model=container.settings.gemini_primary_model,
+        news_timeout_seconds=container.settings.motivation_news_timeout_seconds,
+        llm_timeout_seconds=container.settings.motivation_llm_timeout_seconds,
+        news_cache_ttl_seconds=cache_ttl,
+    )
+    outcome = await agent.suggest(
         gender=body.gender,
         age=body.age,
         voice=body.voice,
         language=body.language,
         caller_name=body.caller_name,
         previous_motivations=body.previous_motivations,
+        city=body.city,
+        include_local_news=body.include_local_news,
+        web_grounding_enabled=bool(consent.web_grounding),
+        user_hash=current_user.user_hash,
+        telemetry_enabled=bool(consent.telemetry_metrics),
     )
-    source = "gemini"
-    suggestion = ""
-    try:
-        raw = await asyncio.wait_for(
-            container.llm_provider.generate_motivation_suggestion(
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-                model=container.settings.gemini_primary_model,
-            ),
-            timeout=container.settings.preview_script_timeout_seconds,
-        )
-        suggestion = sanitize_motivation_text(raw)
-    except Exception as exc:
-        logger.warning("Gemini motivation suggestion fell back to catalog pool: %s", exc)
-
-    if not suggestion:
-        source = "fallback"
-        suggestion = fallback_motivation_suggestion(
-            gender=body.gender,
-            age=body.age,
-            voice=body.voice,
-            previous_motivations=body.previous_motivations,
-        )
-
-    return MotivationSuggestResponse(motivation=suggestion, source=source)
+    return MotivationSuggestResponse(
+        motivation=outcome.motivation,
+        source=outcome.source,
+        used_local_news=outcome.used_local_news,
+        news_headline=outcome.news_headline,
+        news_url=outcome.news_url,
+        city=outcome.city,
+    )
 
 
 @router.post("/v1/voices/preview", tags=["callers"])
@@ -649,9 +652,11 @@ async def preview_voice(
         age=body.age,
         voice=voice_key,
         language=body.language,
+        expressive_model=container.settings.gradium_tts_model,
     )
     preview_sample_rate = container.settings.preview_audio_sample_rate
     json_config = voice_settings.to_json_config(sample_rate=preview_sample_rate)
+    dynamics = resolve_audio_dynamics(voice=voice_key, age=body.age)
 
     system_prompt, user_prompt = build_preview_script_prompt(
         gender=body.gender,
@@ -687,18 +692,34 @@ async def preview_voice(
             motivation=body.motivation,
         )
 
+    tts_text = apply_gradium_prosody(
+        sample_text,
+        voice=voice_key,
+        age=body.age,
+        language=body.language,
+    )
     pcm = await container.speech_provider.synthesize_once(
-        text=sample_text,
+        text=tts_text,
         language=body.language,
         voice_id=voice_settings.voice_id,
         sample_rate=preview_sample_rate,
         json_config=json_config,
+        model_name=voice_settings.model_name,
+    )
+    pcm = process_utterance_pcm(
+        pcm,
+        sample_rate=preview_sample_rate,
+        voice=voice_key,
+        age=body.age,
     )
     wav_bytes = _pcm_to_wav(pcm, sample_rate=preview_sample_rate)
     headers = {
         "X-Voice-Id": voice_settings.voice_id,
+        "X-Voice-Model": voice_settings.model_name,
         "X-Voice-Padding-Bonus": str(json_config["padding_bonus"]),
         "X-Voice-Temp": str(json_config["temp"]),
+        "X-Voice-Tempo": str(round(dynamics.tempo, 2)),
+        "X-Voice-Target-Dbfs": str(dynamics.target_dbfs),
         "X-Preview-Source": preview_source,
         "X-Preview-Script": urllib.parse.quote(sample_text, safe=" ,.!?-"),
     }

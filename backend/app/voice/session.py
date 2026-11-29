@@ -36,6 +36,7 @@ from app.domain.ports import (
     TTSStreamSession,
 )
 from app.persistence.database import resolve_voice_id
+from app.voice.audio_dynamics import StreamingAudioDynamicsProcessor, process_utterance_pcm
 from app.voice.chunker import AdaptiveSentenceChunker
 from app.voice.clock import TurnClock
 from app.voice.pacer import MonotonicAudioPacer
@@ -51,7 +52,12 @@ from app.voice.speculative_turn_manager import (
     SpeculativeState,
     SpeculativeTurnManager,
 )
-from app.voice.voice_profile import resolve_persona_tts_config, sanitize_spoken_script
+from app.voice.voice_profile import (
+    apply_gradium_prosody,
+    resolve_persona_tts_config,
+    resolve_persona_tts_model,
+    sanitize_spoken_script,
+)
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -117,9 +123,11 @@ class CallSession:
         self._on_call_finished = on_call_finished
 
         self.voice_id = resolve_voice_id(persona, call.language)
+        self._voice_emotion = persona.voice_style or persona.default_tone or "URGENT"
         self.tts_json_config = resolve_persona_tts_config(
             persona, call.language, sample_rate=sample_rate
         )
+        self._tts_model_name = resolve_persona_tts_model(persona)
         self.system_prompt = build_escape_system_prompt(
             persona=persona,
             scenario=scenario,
@@ -166,6 +174,14 @@ class CallSession:
             speculative_threshold=speculative_threshold,
             commit_threshold=commit_threshold,
             abort_threshold=abort_threshold,
+        )
+
+    def _shape_tts_text(self, text: str) -> str:
+        return apply_gradium_prosody(
+            text,
+            voice=self._voice_emotion,
+            age=self.persona.age,
+            language=self.call.language,
         )
 
     async def _send_control_json(self, payload: dict[str, str]) -> None:
@@ -269,11 +285,18 @@ class CallSession:
             if not greeting_text:
                 greeting_text = build_opening_greeting(self.call.language, situation)
             pcm_bytes = await self.speech_provider.synthesize_once(
-                greeting_text,
+                self._shape_tts_text(greeting_text),
                 self.call.language,
                 self.voice_id,
                 sample_rate=self.sample_rate,
                 json_config=self.tts_json_config,
+                model_name=self._tts_model_name,
+            )
+            pcm_bytes = process_utterance_pcm(
+                pcm_bytes,
+                sample_rate=self.sample_rate,
+                voice=self._voice_emotion,
+                age=self.persona.age,
             )
             self._greeting_ttfa_ms = round((time.monotonic_ns() - start_ns) / 1_000_000.0, 3)
 
@@ -495,6 +518,7 @@ class CallSession:
                 self.voice_id,
                 sample_rate=self.sample_rate,
                 json_config=self.tts_json_config,
+                model_name=self._tts_model_name,
             )
         )
 
@@ -530,6 +554,7 @@ class CallSession:
             self.voice_id,
             sample_rate=self.sample_rate,
             json_config=self.tts_json_config,
+            model_name=self._tts_model_name,
         )
         clock.end_span("tts_ws_connect", metadata_json='{"prewarmed":false}')
         return stream
@@ -630,19 +655,25 @@ class CallSession:
             nonlocal tts_first_chunk_ms, tts_audio_bytes, tts_chunks
             clock.start_span("tts_ttfb", provider="gradium")
             first_audio = True
+            stream_dsp = StreamingAudioDynamicsProcessor(
+                sample_rate=self.sample_rate,
+                voice=self._voice_emotion,
+                age=self.persona.age,
+            )
             async for audio_chunk in tts_session.audio_chunks():
                 if first_audio:
                     first_audio = False
                     span = clock.end_span("tts_ttfb")
                     tts_first_chunk_ms = span.duration_ms if span else clock.since_origin_ms()
                 if audio_chunk.pcm_bytes:
+                    shaped_pcm = stream_dsp.process_chunk(audio_chunk.pcm_bytes)
+                    if not shaped_pcm:
+                        continue
                     tts_chunks += 1
-                    tts_audio_bytes += len(audio_chunk.pcm_bytes)
-                    self._active_assistant_audio_ms += self._pcm_duration_ms(
-                        len(audio_chunk.pcm_bytes)
-                    )
+                    tts_audio_bytes += len(shaped_pcm)
+                    self._active_assistant_audio_ms += self._pcm_duration_ms(len(shaped_pcm))
                     await self.pacer.enqueue_pcm(
-                        audio_chunk.pcm_bytes, word_timestamps=audio_chunk.word_timestamps
+                        shaped_pcm, word_timestamps=audio_chunk.word_timestamps
                     )
             await self.pacer.mark_end_of_turn()
 
@@ -667,7 +698,7 @@ class CallSession:
 
                     full_text_parts.append(chunk.text_delta)
                     for ready_chunk in chunker.feed(chunk.text_delta):
-                        await tts_session.send_text(ready_chunk)
+                        await tts_session.send_text(self._shape_tts_text(ready_chunk))
                         await tts_session.flush()
                         tts_flushes += 1
 
@@ -675,7 +706,7 @@ class CallSession:
                     usage = chunk.usage
 
             for tail_chunk in chunker.flush():
-                await tts_session.send_text(tail_chunk)
+                await tts_session.send_text(self._shape_tts_text(tail_chunk))
                 await tts_session.flush()
                 tts_flushes += 1
 
@@ -683,7 +714,7 @@ class CallSession:
             if tool_called == "end_call" and not "".join(full_text_parts).strip():
                 farewell = build_closing_farewell(self.call.language)
                 full_text_parts.append(farewell)
-                await tts_session.send_text(farewell)
+                await tts_session.send_text(self._shape_tts_text(farewell))
                 await tts_session.flush()
                 tts_flushes += 1
 

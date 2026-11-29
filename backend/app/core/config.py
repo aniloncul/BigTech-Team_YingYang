@@ -42,9 +42,13 @@ class Settings(BaseSettings):
     gradium_api_key: str = Field(default="")
     gradium_eu_asr_url: str = Field(default="wss://eu.api.gradium.ai/api/speech/asr")
     gradium_eu_tts_url: str = Field(default="wss://eu.api.gradium.ai/api/speech/tts")
+    gradium_tts_model: str = Field(default="gradium-tts-beta-202611")
     audio_sample_rate: int = Field(default=16000)
     preview_audio_sample_rate: int = Field(default=48000)
     preview_script_timeout_seconds: float = Field(default=2.8)
+    motivation_news_timeout_seconds: float = Field(default=3.0)
+    motivation_news_cache_ttl_seconds: float = Field(default=180.0)
+    motivation_llm_timeout_seconds: float = Field(default=4.5)
 
     # Vonage EU Voice & Verify v2
     vonage_api_key: str = Field(default="")

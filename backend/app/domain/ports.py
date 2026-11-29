@@ -91,6 +91,7 @@ class SearchResult:
     url: str
     content: str
     score: float = 0.0
+    published_date: str = ""
 
 
 @runtime_checkable
@@ -121,6 +122,7 @@ class SpeechProvider(Protocol):
         voice_id: str,
         sample_rate: int = 16000,
         json_config: dict[str, Any] | None = None,
+        model_name: str | None = None,
     ) -> TTSStreamSession: ...
 
     async def synthesize_once(
@@ -130,6 +132,7 @@ class SpeechProvider(Protocol):
         voice_id: str,
         sample_rate: int = 16000,
         json_config: dict[str, Any] | None = None,
+        model_name: str | None = None,
     ) -> bytes: ...
 
 

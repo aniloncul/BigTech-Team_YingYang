@@ -8,6 +8,9 @@ final class CallerEditorViewModel {
     var draft: CallerEditorDraft
     var isSaving: Bool = false
     var isGeneratingMotivation: Bool = false
+    var isScanningLocalNews: Bool = false
+    var groundedNewsHeadline: String? = nil
+    var groundedNewsCity: String? = nil
 
     private let store: BackroomsSessionStore
     private var motivationTask: Task<Void, Never>?
@@ -69,7 +72,7 @@ final class CallerEditorViewModel {
         guard existing == nil, !hasRequestedInitialMotivation else { return }
         hasRequestedInitialMotivation = true
         if draft.motivation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            requestMotivationSuggestion(avoidCurrent: false)
+            requestMotivationSuggestion(avoidCurrent: false, includeLocalNews: false)
         }
     }
 
@@ -77,6 +80,8 @@ final class CallerEditorViewModel {
         guard !isApplyingGeneratedMotivation else { return }
         let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
         hasUserEditedMotivation = !trimmed.isEmpty
+        groundedNewsHeadline = nil
+        groundedNewsCity = nil
     }
 
     func selectGender(_ gender: CallerGender) {
@@ -105,7 +110,7 @@ final class CallerEditorViewModel {
 
     func generateNewMotivation() {
         hasUserEditedMotivation = false
-        requestMotivationSuggestion(avoidCurrent: true)
+        requestMotivationSuggestion(avoidCurrent: true, includeLocalNews: true)
     }
 
     func toggleVoicePreview(_ voice: VoiceUrgency) {
@@ -131,15 +136,16 @@ final class CallerEditorViewModel {
         motivationTask?.cancel()
         motivationTask = nil
         isGeneratingMotivation = false
+        isScanningLocalNews = false
         store.stopVoicePreview()
     }
 
     private func refreshAutoSuggestedMotivationIfEligible() {
         guard !hasUserEditedMotivation else { return }
-        requestMotivationSuggestion(avoidCurrent: false)
+        requestMotivationSuggestion(avoidCurrent: false, includeLocalNews: false)
     }
 
-    private func requestMotivationSuggestion(avoidCurrent: Bool) {
+    private func requestMotivationSuggestion(avoidCurrent: Bool, includeLocalNews: Bool) {
         motivationTask?.cancel()
         if avoidCurrent {
             let current = draft.motivation.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -157,25 +163,31 @@ final class CallerEditorViewModel {
         let targetName = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let historySnapshot = avoidCurrent ? motivationHistory : []
         isGeneratingMotivation = true
+        isScanningLocalNews = includeLocalNews
 
         motivationTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            let suggested = await store.suggestMotivation(
+            let result = await store.suggestMotivation(
                 gender: targetGender,
                 age: targetAge,
                 voice: targetVoice,
                 callerName: targetName.isEmpty ? nil : targetName,
-                previousMotivations: historySnapshot
+                previousMotivations: historySnapshot,
+                includeLocalNews: includeLocalNews
             )
             guard !Task.isCancelled else { return }
             // Ignore stale result if the user already started typing manually.
             if !avoidCurrent && hasUserEditedMotivation {
                 isGeneratingMotivation = false
+                isScanningLocalNews = false
                 return
             }
+            let suggested = result.motivation
             isApplyingGeneratedMotivation = true
             draft.motivation = suggested
             isApplyingGeneratedMotivation = false
+            groundedNewsHeadline = result.usedLocalNews ? result.newsHeadline : nil
+            groundedNewsCity = result.usedLocalNews ? result.city : nil
             if !suggested.isEmpty, !motivationHistory.contains(suggested) {
                 motivationHistory.append(suggested)
                 if motivationHistory.count > 8 {
@@ -183,6 +195,7 @@ final class CallerEditorViewModel {
                 }
             }
             isGeneratingMotivation = false
+            isScanningLocalNews = false
         }
     }
 
@@ -191,6 +204,7 @@ final class CallerEditorViewModel {
         motivationTask?.cancel()
         motivationTask = nil
         isGeneratingMotivation = false
+        isScanningLocalNews = false
         isSaving = true
         defer { isSaving = false }
 

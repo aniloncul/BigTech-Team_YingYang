@@ -212,15 +212,18 @@ nonisolated final class SimulatedBackroomsRepository: BackroomsRepository, Senda
         age: CallerAge,
         voice: VoiceUrgency,
         callerName: String? = nil,
-        previousMotivations: [String] = []
-    ) async throws -> String {
-        _ = callerName
-        return BackroomsFallbackMotivations.suggest(
+        previousMotivations: [String] = [],
+        city: String? = nil,
+        includeLocalNews: Bool = true
+    ) async throws -> MotivationSuggestionResult {
+        _ = (callerName, includeLocalNews)
+        let text = BackroomsFallbackMotivations.suggest(
             gender: gender,
             age: age,
             voice: voice,
             previousMotivations: previousMotivations
         )
+        return MotivationSuggestionResult(motivation: text, city: city)
     }
 
     private static let simulatedCallerFromNumber = "+493012345678"
@@ -383,19 +386,37 @@ nonisolated final class RemoteBackroomsRepository: BackroomsRepository, Sendable
         }
     }
 
+    private static func resolveLocalCity(explicitCity: String?) -> String {
+        let trimmed = explicitCity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmed.isEmpty {
+            return trimmed
+        }
+        let tzParts = TimeZone.current.identifier.split(separator: "/")
+        if tzParts.count >= 2, let rawCity = tzParts.last {
+            let formatted = rawCity.replacingOccurrences(of: "_", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !formatted.isEmpty && formatted.lowercased() != "gmt" && formatted.lowercased() != "utc" {
+                return formatted
+            }
+        }
+        return "Berlin"
+    }
+
     func suggestMotivation(
         gender: CallerGender,
         age: CallerAge,
         voice: VoiceUrgency,
         callerName: String? = nil,
-        previousMotivations: [String] = []
-    ) async throws -> String {
+        previousMotivations: [String] = [],
+        city: String? = nil,
+        includeLocalNews: Bool = true
+    ) async throws -> MotivationSuggestionResult {
         try await ensureLiveSession()
         do {
             let trimmedName = callerName?.trimmingCharacters(in: .whitespacesAndNewlines)
             let cleanedPrevious = previousMotivations
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
+            let resolvedCity = Self.resolveLocalCity(explicitCity: city)
             let endpoint = try LifelineEndpoints.suggestMotivation(
                 MotivationSuggestRequestDTO(
                     gender: gender.rawValue,
@@ -403,20 +424,31 @@ nonisolated final class RemoteBackroomsRepository: BackroomsRepository, Sendable
                     voice: voice.rawValue,
                     callerName: (trimmedName?.isEmpty == false) ? trimmedName : nil,
                     language: preferences.defaultLanguage.rawValue,
-                    previousMotivations: Array(cleanedPrevious.suffix(8))
+                    previousMotivations: Array(cleanedPrevious.suffix(8)),
+                    city: resolvedCity,
+                    includeLocalNews: includeLocalNews
                 )
             )
             let response = try await apiClient.request(endpoint, responseType: MotivationSuggestResponseDTO.self)
             let trimmed = response.motivation.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty {
-                return BackroomsFallbackMotivations.suggest(
+                let fallback = BackroomsFallbackMotivations.suggest(
                     gender: gender,
                     age: age,
                     voice: voice,
                     previousMotivations: previousMotivations
                 )
+                return MotivationSuggestionResult(motivation: fallback, city: resolvedCity)
             }
-            return trimmed
+            let headline = response.newsHeadline?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let newsURL = response.newsUrl?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return MotivationSuggestionResult(
+                motivation: trimmed,
+                usedLocalNews: response.usedLocalNews ?? false,
+                newsHeadline: (headline?.isEmpty == false) ? headline : nil,
+                newsURL: (newsURL?.isEmpty == false) ? newsURL : nil,
+                city: response.city ?? resolvedCity
+            )
         } catch let error as NetworkError {
             throw error.toAppError()
         }
@@ -586,14 +618,18 @@ nonisolated final class DynamicBackroomsRepository: BackroomsRepository, Sendabl
         age: CallerAge,
         voice: VoiceUrgency,
         callerName: String? = nil,
-        previousMotivations: [String] = []
-    ) async throws -> String {
+        previousMotivations: [String] = [],
+        city: String? = nil,
+        includeLocalNews: Bool = true
+    ) async throws -> MotivationSuggestionResult {
         try await active.suggestMotivation(
             gender: gender,
             age: age,
             voice: voice,
             callerName: callerName,
-            previousMotivations: previousMotivations
+            previousMotivations: previousMotivations,
+            city: city,
+            includeLocalNews: includeLocalNews
         )
     }
 
