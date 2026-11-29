@@ -588,7 +588,7 @@ BigTech-Team_YingYang/
 
 ### Hackathon Submission Checklist
 - [x] **Newly created at this hackathon** — Built from scratch during the hackathon weekend (Nov 28–29, 2026)
-- [x] **Min. 4 technology partners used** — 6 partners documented & integrated (**Gradium**, **Google DeepMind**, **Vonage**, **Tavily**, **ClickHouse**, **Aikido**)
+- [x] **Min. 4 technology partners used** — 6 partners documented & integrated (**Gradium**, **Google DeepMind**, **Vonage**, **Tavily**, **ClickHouse**)
 - [x] **Public GitHub repository with full source code** — `https://github.com/aniloncul/BigTech-Team_YingYang`
 - [x] **Comprehensive README** — Setup & installation steps, all APIs/frameworks/tools, architecture & jury technical docs
 - [x] **2-minute video demo (Loom or equivalent)** — Record and paste URL at the top of this README before **SUN 14:00**
