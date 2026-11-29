@@ -1,0 +1,68 @@
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    container_name: lifeline-clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DATABASE:-lifeline_telemetry}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-lifeline}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-lifeline_dev_password}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ../backend/app/providers/clickhouse/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: lifeline-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lifeline}
+      POSTGRES_USER: ${POSTGRES_USER:-lifeline}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lifeline_dev_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lifeline} -d ${POSTGRES_DB:-lifeline}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: lifeline-backend
+    ports:
+      - "8080:8080"
+    env_file:
+      - ../backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-lifeline}:${POSTGRES_PASSWORD:-lifeline_dev_password}@postgres:5432/${POSTGRES_DB:-lifeline}
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: 8123
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-lifeline_telemetry}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-lifeline}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-lifeline_dev_password}
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  clickhouse_data:
+  postgres_data:

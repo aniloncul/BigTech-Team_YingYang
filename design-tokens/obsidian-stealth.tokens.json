@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "id": "obsidian_stealth",
+    "displayName": "Obsidian Stealth",
+    "isDark": true
+  },
+  "semantic": {
+    "bgPrimary": "color.slate.950",
+    "bgSecondary": "color.slate.900",
+    "surfaceElevated": "color.slate.850",
+    "surfaceSubtle": "color.slate.800",
+    "borderSubtle": "color.slate.700",
+    "textPrimary": "color.slate.50",
+    "textSecondary": "color.slate.400",
+    "textOnAccent": "color.paper.0",
+    "actionPrimary": "color.signal.crimson500",
+    "actionPrimaryPressed": "color.signal.crimson600",
+    "actionSecondary": "color.slate.800",
+    "accentInfo": "color.signal.cyan400",
+    "statusSuccess": "color.signal.emerald500",
+    "statusWarning": "color.signal.amber500",
+    "statusDanger": "color.signal.crimson500",
+    "statusActive": "color.signal.cyan400"
+  }
+}

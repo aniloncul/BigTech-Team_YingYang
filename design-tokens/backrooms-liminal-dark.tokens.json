@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "id": "backrooms_liminal_dark",
+    "displayName": "Backrooms · Liminal Dark",
+    "isDark": true
+  },
+  "semantic": {
+    "bgPrimary": "color.backrooms.canvas",
+    "bgSecondary": "color.backrooms.surface",
+    "surfaceElevated": "color.backrooms.elevated",
+    "surfaceSubtle": "color.backrooms.surface",
+    "borderSubtle": "color.backrooms.borderDefault",
+    "textPrimary": "color.backrooms.textPrimary",
+    "textSecondary": "color.backrooms.textSecondary",
+    "textOnAccent": "color.backrooms.canvas",
+    "actionPrimary": "color.backrooms.accent",
+    "actionPrimaryPressed": "color.backrooms.accentLight",
+    "actionSecondary": "color.backrooms.elevated",
+    "accentInfo": "color.backrooms.accent",
+    "statusSuccess": "color.backrooms.exit",
+    "statusWarning": "color.backrooms.accent",
+    "statusDanger": "color.backrooms.danger",
+    "statusActive": "color.backrooms.exit"
+  }
+}

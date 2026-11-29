@@ -1,0 +1,29 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+*.pem
+*private*.key
+secrets/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local Data & Telemetry Fallbacks
+*.db
+*.sqlite
+*.sqlite3
+*.jsonl
+
+# macOS & Xcode
+.DS_Store
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.build/

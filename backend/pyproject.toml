@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lifeline-backend"
+version = "0.1.0"
+description = "Lifeline SOTA Real-Time Voice Gateway, Warm-Path Grounding Agents & ClickHouse Telemetry"
+readme = ".env.example"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "httpx[http2]>=0.28.0",
+    "websockets>=14.0",
+    "sqlalchemy>=2.0.36",
+    "aiosqlite>=0.20.0",
+    "pyjwt>=2.10.0",
+    "cryptography>=44.0.0",
+    "uvloop>=0.21.0",
+    "google-genai>=1.0.0",
+    "pytest>=8.3.0",
+]
+
+[project.optional-dependencies]
+postgres = ["asyncpg>=0.30.0"]
+tavily = ["tavily-python>=0.5.0"]
+clickhouse = ["clickhouse-connect>=0.8.0"]
+all = ["asyncpg>=0.30.0", "tavily-python>=0.5.0", "clickhouse-connect>=0.8.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "color": {
+    "slate": {
+      "950": { "$type": "color", "$value": "#080B12" },
+      "900": { "$type": "color", "$value": "#101622" },
+      "850": { "$type": "color", "$value": "#172030" },
+      "800": { "$type": "color", "$value": "#1E293B" },
+      "700": { "$type": "color", "$value": "#334155" },
+      "400": { "$type": "color", "$value": "#94A3B8" },
+      "200": { "$type": "color", "$value": "#E2E8F0" },
+      "50": { "$type": "color", "$value": "#F8FAFC" }
+    },
+    "paper": {
+      "0": { "$type": "color", "$value": "#FFFFFF" },
+      "50": { "$type": "color", "$value": "#F4F6FA" },
+      "100": { "$type": "color", "$value": "#E9EEF5" },
+      "200": { "$type": "color", "$value": "#D5DFEC" }
+    },
+    "signal": {
+      "crimson500": { "$type": "color", "$value": "#EF4444" },
+      "crimson600": { "$type": "color", "$value": "#DC2626" },
+      "cyan400": { "$type": "color", "$value": "#22D3EE" },
+      "indigo600": { "$type": "color", "$value": "#4F46E5" },
+      "emerald500": { "$type": "color", "$value": "#10B981" },
+      "amber500": { "$type": "color", "$value": "#F59E0B" },
+      "blue500": { "$type": "color", "$value": "#3B82F6" }
+    },
+    "backrooms": {
+      "canvas": { "$type": "color", "$value": "#0A0905" },
+      "surface": { "$type": "color", "$value": "#14120A" },
+      "elevated": { "$type": "color", "$value": "#1F1C10" },
+      "accent": { "$type": "color", "$value": "#DFD158" },
+      "accentLight": { "$type": "color", "$value": "#C2B136" },
+      "accentMid": { "$type": "color", "$value": "#8F8021" },
+      "accentDeep": { "$type": "color", "$value": "#524814" },
+      "danger": { "$type": "color", "$value": "#D93626" },
+      "exit": { "$type": "color", "$value": "#43D17A" },
+      "textPrimary": { "$type": "color", "$value": "#FAF5C8" },
+      "textSecondary": { "$type": "color", "$value": "#ABA071" },
+      "textMuted": { "$type": "color", "$value": "#736A47" },
+      "borderDefault": { "$type": "color", "$value": "#332E1B" }
+    }
+  },
+  "spacing": {
+    "xxs": { "$type": "dimension", "$value": 4 },
+    "xs": { "$type": "dimension", "$value": 8 },
+    "sm": { "$type": "dimension", "$value": 12 },
+    "md": { "$type": "dimension", "$value": 16 },
+    "lg": { "$type": "dimension", "$value": 24 },
+    "xl": { "$type": "dimension", "$value": 32 },
+    "xxl": { "$type": "dimension", "$value": 48 }
+  },
+  "radius": {
+    "sm": { "$type": "dimension", "$value": 2 },
+    "md": { "$type": "dimension", "$value": 4 },
+    "lg": { "$type": "dimension", "$value": 8 },
+    "pill": { "$type": "dimension", "$value": 999 }
+  },
+  "motion": {
+    "fast": { "$type": "duration", "$value": 0.16 },
+    "standard": { "$type": "duration", "$value": 0.28 },
+    "emphasis": { "$type": "duration", "$value": 0.42 }
+  }
+}

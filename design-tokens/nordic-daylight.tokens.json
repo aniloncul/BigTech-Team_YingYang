@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "id": "nordic_daylight",
+    "displayName": "Nordic Daylight",
+    "isDark": false
+  },
+  "semantic": {
+    "bgPrimary": "color.paper.50",
+    "bgSecondary": "color.paper.0",
+    "surfaceElevated": "color.paper.0",
+    "surfaceSubtle": "color.paper.100",
+    "borderSubtle": "color.paper.200",
+    "textPrimary": "color.slate.950",
+    "textSecondary": "color.slate.700",
+    "textOnAccent": "color.paper.0",
+    "actionPrimary": "color.signal.indigo600",
+    "actionPrimaryPressed": "color.signal.blue500",
+    "actionSecondary": "color.paper.100",
+    "accentInfo": "color.signal.blue500",
+    "statusSuccess": "color.signal.emerald500",
+    "statusWarning": "color.signal.amber500",
+    "statusDanger": "color.signal.crimson600",
+    "statusActive": "color.signal.indigo600"
+  }
+}
