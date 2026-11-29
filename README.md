@@ -14,8 +14,8 @@
 
 ## Demo Video & Live Presentation
 
-> **[Watch the 2-Minute Demo Video (Loom / Video Link)](INSERT_DEMO_VIDEO_URL_HERE)**
-> *(Replace the placeholder URL above with your recorded 2-minute Loom walkthrough before SUN 14:00 submission.)*
+> **[Watch the 2-Minute Demo Video (Loom / Video Link)](https://www.loom.com/share/ba57a937f611468dab32eb8d74b17e04)**
+
 
 ### Quick Navigation
 - [Problem & Solution](#problem--solution)
