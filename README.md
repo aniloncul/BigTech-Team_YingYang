@@ -1,4 +1,4 @@
-# BACKROOMS (Lifeline) — Real-Time AI Social Exit Call System
+# BACKROOMS — Real-Time AI Social Exit Call System
 
 > **"The call that saves your night."** — `SOCIAL EXIT SYSTEM // LVL 00`
 
