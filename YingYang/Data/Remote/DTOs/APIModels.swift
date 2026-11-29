@@ -1,5 +1,12 @@
 import Foundation
 
+nonisolated struct HealthzResponseDTO: Codable, Sendable {
+    let status: String
+    let env: String?
+    let mode: String?
+    let providers: [String: String]?
+}
+
 nonisolated struct GoogleAuthRequestDTO: Codable, Sendable {
     let idToken: String?
     let authorizationCode: String?

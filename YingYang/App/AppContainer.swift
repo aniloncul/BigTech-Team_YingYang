@@ -141,24 +141,34 @@ final class AppContainer {
     }
 
     func updateBackendEnvironment(mode: BackendMode, baseURLString: String) async {
-        let trimmed = baseURLString.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedURL = trimmed.isEmpty ? "http://127.0.0.1:8000" : trimmed
+        let normalizedURL = AppEnvironment.normalizeBaseURLString(baseURLString)
         let previousMode = environment.mode
+        let previousURL = environment.liveBaseURLString
         environment.mode = mode
         environment.liveBaseURLString = normalizedURL
         preferencesStore.backendModeRaw = mode.rawValue
         preferencesStore.liveBaseURLString = normalizedURL
         modeProvider.setMode(mode)
         await apiClient.updateBaseURL(environment.liveBaseURL)
-        if previousMode != mode {
+        if previousMode != mode || previousURL != normalizedURL {
+            preferencesStore.callerLinePhoneNumber = nil
             let currentToken = keychainStore.readAccessToken() ?? ""
-            if mode == .live && currentToken.hasPrefix("sim_") {
+            if mode == .live && (currentToken.hasPrefix("sim_") || previousURL != normalizedURL) {
                 keychainStore.clearTokens()
                 preferencesStore.saveCachedUser(nil)
             }
         }
         await backroomsStore.refreshCallers()
+        _ = await backroomsStore.refreshCallerLineNumber()
         loggerService.info("Backend mode updated to \(mode.rawValue) (\(normalizedURL))")
+    }
+
+    func checkBackendHealth() async throws -> HealthzResponseDTO {
+        do {
+            return try await apiClient.request(LifelineEndpoints.healthz(), responseType: HealthzResponseDTO.self)
+        } catch let error as NetworkError {
+            throw error.toAppError()
+        }
     }
 
     func hasLiveAccessToken() -> Bool {
@@ -191,7 +201,19 @@ final class AppContainer {
     }
 
     func makeSettingsViewModel() -> SettingsViewModel {
-        SettingsViewModel(store: backroomsStore)
+        SettingsViewModel(
+            store: backroomsStore,
+            initialEnvironment: environment,
+            onUpdateBackendEnvironment: { [weak self] mode, urlString in
+                await self?.updateBackendEnvironment(mode: mode, baseURLString: urlString)
+            },
+            onCheckBackendHealth: { [weak self] in
+                guard let self else {
+                    throw AppError.network("App container unavailable")
+                }
+                return try await self.checkBackendHealth()
+            }
+        )
     }
 
     // MARK: - Legacy ViewModel Factories (kept for module compatibility)

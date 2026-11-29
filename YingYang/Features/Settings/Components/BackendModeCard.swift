@@ -3,6 +3,10 @@ import SwiftUI
 struct BackendModeCard: View {
     let selectedMode: BackendMode
     @Binding var baseURLString: String
+    var isApplying: Bool = false
+    var statusMessage: String? = nil
+    var statusTone: BackroomsAlertStrip.Tone = .exit
+    var showLoopbackWarning: Bool = false
     let onSelectMode: (BackendMode) -> Void
     let onApplyURL: () -> Void
 
@@ -15,7 +19,7 @@ struct BackendModeCard: View {
             )
 
             BackroomsSurfaceCard {
-                Text("Toggle between offline demo simulation and your local or staging FastAPI server.")
+                Text("Connect your physical iPhone via your Mac LAN IP or HTTPS tunnel URL, or switch to offline demo mode.")
                     .font(BackroomsFont.body)
                     .foregroundStyle(BackroomsColor.textSecondary)
 
@@ -28,22 +32,35 @@ struct BackendModeCard: View {
                         ) {
                             onSelectMode(mode)
                         }
+                        .disabled(isApplying)
                     }
                 }
 
                 if selectedMode == .live {
                     BackroomsTextInputField(
                         label: "FASTAPI BASE URL",
-                        placeholder: "http://127.0.0.1:8000",
+                        placeholder: AppEnvironment.defaultLiveBaseURLString,
                         text: $baseURLString,
                         isAccentLabel: true,
                         isStrongBorder: true,
                         keyboardType: .URL,
-                        helperText: "Use http://127.0.0.1:8000 on iOS Simulator or your staging HTTPS URL."
+                        helperText: "Simulator: http://127.0.0.1:8000 · iPhone: Mac LAN IP (http://192.168.x.x:8000) or HTTPS tunnel URL."
                     )
 
-                    Button("[ APPLY BACKEND URL ]", action: onApplyURL)
+                    if showLoopbackWarning {
+                        BackroomsAlertStrip(
+                            message: "127.0.0.1 points to this iPhone, not your Mac. Use your Mac's Wi-Fi IP or HTTPS tunnel URL.",
+                            tone: .accent
+                        )
+                    }
+
+                    Button(isApplying ? "[ CONNECTING... ]" : "[ APPLY & TEST CONNECTION ]", action: onApplyURL)
                         .buttonStyle(BackroomsSecondaryButtonStyle())
+                        .disabled(isApplying)
+                }
+
+                if let statusMessage {
+                    BackroomsAlertStrip(message: statusMessage, tone: statusTone)
                 }
             }
         }

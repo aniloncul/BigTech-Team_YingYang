@@ -188,6 +188,26 @@ struct SettingsView: View {
                                 )
                             }
                         }
+
+                        // Backend Server URL & Mode Section
+                        BackendModeCard(
+                            selectedMode: viewModel.backendMode,
+                            baseURLString: $viewModel.backendBaseURLString,
+                            isApplying: viewModel.isUpdatingBackend,
+                            statusMessage: viewModel.backendStatusMessage,
+                            statusTone: viewModel.backendStatusTone,
+                            showLoopbackWarning: viewModel.showsDeviceLoopbackWarning,
+                            onSelectMode: { mode in
+                                Task {
+                                    await viewModel.selectBackendMode(mode)
+                                }
+                            },
+                            onApplyURL: {
+                                Task {
+                                    await viewModel.applyBackendURL()
+                                }
+                            }
+                        )
                     }
                     .padding(.horizontal, BackroomsMetrics.spaceXL)
                     .padding(.top, BackroomsMetrics.space20)

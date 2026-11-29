@@ -62,8 +62,18 @@ nonisolated final class UserPreferencesStore: UserPreferencesStoreProtocol, @unc
     }
 
     var liveBaseURLString: String {
-        get { defaults.string(forKey: Keys.liveBaseURL) ?? "http://127.0.0.1:8000" }
-        set { defaults.set(newValue, forKey: Keys.liveBaseURL) }
+        get {
+            let stored = defaults.string(forKey: Keys.liveBaseURL)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if stored.isEmpty {
+                return AppEnvironment.defaultLiveBaseURLString
+            }
+            if AppEnvironment.isPhysicalDevice && AppEnvironment.isLoopbackURL(stored) {
+                return AppEnvironment.defaultLiveBaseURLString
+            }
+            return stored
+        }
+        set { defaults.set(AppEnvironment.normalizeBaseURLString(newValue), forKey: Keys.liveBaseURL) }
     }
 
     var defaultLanguage: VoiceLanguage {

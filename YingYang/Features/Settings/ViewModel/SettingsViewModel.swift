@@ -10,18 +10,43 @@ final class SettingsViewModel {
     var callerIDFeedbackMessage: String?
     var callerIDFeedbackIsSuccess: Bool = true
 
-    private let store: BackroomsSessionStore
+    var backendMode: BackendMode
+    var backendBaseURLString: String
+    var isUpdatingBackend: Bool = false
+    var backendStatusMessage: String?
+    var backendStatusTone: BackroomsAlertStrip.Tone = .exit
 
-    init(store: BackroomsSessionStore) {
+    private let store: BackroomsSessionStore
+    private let onUpdateBackendEnvironment: @MainActor (BackendMode, String) async -> Void
+    private let onCheckBackendHealth: @MainActor () async throws -> HealthzResponseDTO
+
+    init(
+        store: BackroomsSessionStore,
+        initialEnvironment: AppEnvironment = .defaultSimulated,
+        onUpdateBackendEnvironment: @escaping @MainActor (BackendMode, String) async -> Void = { _, _ in },
+        onCheckBackendHealth: @escaping @MainActor () async throws -> HealthzResponseDTO = {
+            HealthzResponseDTO(status: "ok", env: "simulated", mode: "fake", providers: nil)
+        }
+    ) {
         self.store = store
         self.draft = BackroomsSettingsDraft(
             countryCode: store.countryCode,
             phoneNumber: store.phoneNumber
         )
+        self.backendMode = initialEnvironment.mode
+        self.backendBaseURLString = initialEnvironment.liveBaseURLString
+        self.onUpdateBackendEnvironment = onUpdateBackendEnvironment
+        self.onCheckBackendHealth = onCheckBackendHealth
     }
 
     var canSaveNumber: Bool {
         draft.isValid && !isSavingNumber
+    }
+
+    var showsDeviceLoopbackWarning: Bool {
+        AppEnvironment.isPhysicalDevice
+            && backendMode == .live
+            && AppEnvironment.isLoopbackURL(backendBaseURLString)
     }
 
     var isCallerIDSyncEnabled: Bool {
@@ -62,8 +87,62 @@ final class SettingsViewModel {
 
     func refreshCallerIDState() async {
         store.refreshCallerIDStatus()
-        if store.callerLinePhoneNumber == nil {
-            _ = await store.refreshCallerLineNumber()
+        _ = await store.refreshCallerLineNumber()
+    }
+
+    func selectBackendMode(_ mode: BackendMode) async {
+        guard !isUpdatingBackend else { return }
+        backendMode = mode
+        isUpdatingBackend = true
+        backendStatusMessage = nil
+        defer { isUpdatingBackend = false }
+
+        let normalized = AppEnvironment.normalizeBaseURLString(backendBaseURLString)
+        backendBaseURLString = normalized
+        await onUpdateBackendEnvironment(mode, normalized)
+
+        if mode == .simulated {
+            backendStatusTone = .accent
+            backendStatusMessage = "Switched to offline Simulated mode."
+        } else {
+            await verifyLiveBackendHealth()
+        }
+    }
+
+    func applyBackendURL() async {
+        guard !isUpdatingBackend else { return }
+        let normalized = AppEnvironment.normalizeBaseURLString(backendBaseURLString)
+        guard let parsed = URL(string: normalized), let host = parsed.host, !host.isEmpty else {
+            backendStatusTone = .danger
+            backendStatusMessage = "Enter a valid URL (e.g. https://your-tunnel.trycloudflare.com or http://192.168.1.10:8000)."
+            return
+        }
+
+        backendMode = .live
+        backendBaseURLString = normalized
+        isUpdatingBackend = true
+        backendStatusMessage = nil
+        defer { isUpdatingBackend = false }
+
+        await onUpdateBackendEnvironment(.live, normalized)
+        await verifyLiveBackendHealth()
+    }
+
+    private func verifyLiveBackendHealth() async {
+        do {
+            let health = try await onCheckBackendHealth()
+            let line = await store.refreshCallerLineNumber()
+            let vonageState = health.providers?["vonage"]?.uppercased() ?? (health.mode?.uppercased() ?? "OK")
+            if let line, !line.isEmpty {
+                backendStatusTone = .exit
+                backendStatusMessage = "CONNECTED · VONAGE \(vonageState) · LINE \(line)"
+            } else {
+                backendStatusTone = .exit
+                backendStatusMessage = "CONNECTED · SERVER \(health.status.uppercased()) · VONAGE \(vonageState)"
+            }
+        } catch {
+            backendStatusTone = .danger
+            backendStatusMessage = "Could not reach \(backendBaseURLString): \(error.localizedDescription)"
         }
     }
 

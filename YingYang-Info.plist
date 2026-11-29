@@ -2,8 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSContactsUsageDescription</key>
 	<string>Backrooms updates a single contact for the incoming call line so your iPhone displays the selected persona's name when your exit call rings.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Backrooms connects to your local development server on your Wi-Fi network when testing with a local backend URL.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>VT323-Regular.ttf</string>
