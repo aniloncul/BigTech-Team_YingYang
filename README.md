@@ -583,9 +583,8 @@ BigTech-Team_YingYang/
 | Name | Role | GitHub |
 | :--- | :--- | :--- |
 | **Anıl Öncül** | iOS Architecture, Voice Gateway & Full-Stack Engineering | [@aniloncul](https://github.com/aniloncul) |
-| *Teammate 2* | *Design / Frontend / Backend / AI* | *@handle* |
-| *Teammate 3* | *Design / Frontend / Backend / AI* | *@handle* |
-| *(Add up to 5 members total)* | | |
+| **Nazli Deniz Erdogan** | *Product Designer, UI&UX Researcher| https://nazlidenizerdogan.xyz/ |
+
 
 ### Hackathon Submission Checklist
 - [x] **Newly created at this hackathon** — Built from scratch during the hackathon weekend (Nov 28–29, 2026)
